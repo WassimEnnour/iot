@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard Smartwatch - IoT Middleware</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f4f4; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { text-align: center; color: #333; }
+    .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    .current { display: flex; justify-content: space-between; align-items: center; }
+    .bpm { font-size: 2em; font-weight: bold; color: #28a745; }
+    .status { font-size: 1.2em; margin-top: 10px; }
+    .status.normal { color: #28a745; }
+    .status.alert-high { color: #dc3545; }
+    .status.alert-low { color: #ffc107; }
+    .meta { text-align: right; }
+    .meta div { margin: 5px 0; }
+    #chart { width: 100%; max-width: 800px; height: 300px; }
+    footer { text-align: center; color: #666; }
+  </style>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Socket.IO client (version compatible avec Flask-SocketIO 5.x) -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>Plateforme Smartwatch — Fréquence cardiaque</h1>
+
+    <div class="card">
+      <div class="current">
+        <div>
+          <h2>Fréquence actuelle</h2>
+          <div id="bpm" class="bpm">-- bpm</div>
+          <div id="status" class="status">État : --</div>
+        </div>
+        <div class="meta">
+          <div>Device: <span id="device">--</span></div>
+          <div>Dernière mise à jour: <span id="last">--</span></div>
+        </div>
+      </div>
+      <canvas id="chart" width="800" height="300"></canvas>
+    </div>
+
+    <footer>
+      <small>Backend: http://localhost:5000 — MQTT topic: smartwatch/heart</small>
+    </footer>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      console.log("DOM fully loaded at", new Date().toLocaleTimeString());
+      const bpmEl = document.getElementById("bpm");
+      const statusEl = document.getElementById("status");
+      const deviceEl = document.getElementById("device");
+      const lastEl = document.getElementById("last");
+      const chartCanvas = document.getElementById('chart');
+
+      console.log("DOM elements:", { bpmEl, statusEl, deviceEl, lastEl, chartCanvas });
+      if (!bpmEl || !statusEl || !deviceEl || !lastEl || !chartCanvas) {
+        console.error("One or more DOM elements are missing! Check HTML:", document.body.innerHTML);
+        return;
+      }
+
+      const ctx = chartCanvas.getContext('2d');
+      const labels = [];
+      const dataPoints = [];
+
+      const data = {
+        labels: labels,
+        datasets: [{
+          label: 'BPM',
+          data: dataPoints,
+          fill: false,
+          borderColor: 'rgb(75, 192, 192)',
+          tension: 0.2,
+          pointRadius: 3
+        }]
+      };
+
+      const config = {
+        type: 'line',
+        data: data,
+        options: {
+          responsive: true,
+          animation: false,
+          scales: {
+            x: { title: { display: true, text: 'Temps' } },
+            y: { title: { display: true, text: 'BPM' }, suggestedMin: 30, suggestedMax: 140 }
+          }
+        }
+      };
+
+      const myChart = new Chart(ctx, config);
+
+      console.log("Tentative de connexion au backend Socket.IO...");
+      const socket = io("http://localhost:5000", {
+        transports: ['websocket'],
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 5000,
+        reconnectionDelayMax: 15000,
+        timeout: 30000
+      });
+
+      socket.on('connect', () => {
+        console.log("✅ Connecté au backend socket:", socket.id);
+      });
+
+      socket.on('connect_error', (error) => {
+        console.error('❌ Connection error:', error.message);
+      });
+
+      socket.on('disconnect', (reason) => {
+        console.warn("⚠️ Socket déconnecté, raison:", reason);
+      });
+
+      socket.on('heart_rate', (payload) => {
+        console.log("🟢 Événement reçu :", payload);
+        if (payload.heart_rate === null || payload.heart_rate === undefined) {
+          console.warn("⚠️ heart_rate vide :", payload);
+          return;
+        }
+        const now = new Date(payload.timestamp * 1000);
+        const timeLabel = now.toLocaleTimeString();
+        bpmEl.textContent = `${payload.heart_rate} bpm`;
+        statusEl.textContent = `État : ${payload.status}`;
+        deviceEl.textContent = payload.device_id || '--';
+        lastEl.textContent = timeLabel;
+        console.log("DOM updates:", { bpm: bpmEl.textContent, status: statusEl.textContent, device: deviceEl.textContent, last: lastEl.textContent });
+        labels.push(timeLabel);
+        dataPoints.push(payload.heart_rate);
+        console.log("📊 labels:", labels, "📊 dataPoints:", dataPoints);
+        if (labels.length > 30) { labels.shift(); dataPoints.shift(); console.log("📉 Shifted, length:", labels.length); }
+        try { myChart.update(); console.log("✅ Chart mis à jour"); } catch (err) { console.error("❌ Erreur Chart.js:", err); }
+        statusEl.className = 'status';
+        if (payload.status === 'high') statusEl.classList.add('alert-high');
+        else if (payload.status === 'low') statusEl.classList.add('alert-low');
+        else statusEl.classList.add('normal');
+      });
+
+      // Test manuel pour vérifier les mises à jour
+     
+    });
+  </script>
+</body>
+</html>

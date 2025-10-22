@@ -1,0 +1,66 @@
+/* frontend/style.css */
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 20px;
+    background-color: #f4f4f4;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+h1 {
+    text-align: center;
+    color: #333;
+}
+
+.card {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    padding: 20px;
+    margin-top: 20px;
+}
+
+.current {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.bpm {
+    font-size: 2em;
+    color: #333;
+}
+
+.status {
+    font-size: 1.2em;
+}
+
+.status.normal {
+    color: green;
+}
+
+.status.alert-high {
+    color: red;
+    font-weight: bold;
+}
+
+.status.alert-low {
+    color: orange;
+    font-weight: bold;
+}
+
+.meta {
+    font-size: 0.9em;
+    color: #666;
+}
+
+footer {
+    text-align: center;
+    margin-top: 20px;
+    color: #666;
+}
